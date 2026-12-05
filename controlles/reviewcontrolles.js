@@ -31,7 +31,10 @@ exports.AddReview = async (req, res) => {
     const productId = Number(req.body.productId ?? req.body.i);
     const rating = Number(req.body.rating ?? req.body.s);
     const text = String(req.body.text ?? req.body.t ?? "").trim();
-    const name = String(req.body.name ?? req.body.n ?? "").trim() || req.user?.name || "Buyer";
+    const showName = req.body.showName !== false && req.body.showName !== "false";
+    const name = showName
+      ? String(req.body.name ?? req.body.n ?? "").trim() || req.user?.name || "Buyer"
+      : "";
     const images = req.body.images ?? req.body.im ?? [];
 
     if (!productId) return res.status(400).json({ msg: "productId is required" });

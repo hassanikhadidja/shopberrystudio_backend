@@ -20,10 +20,17 @@ const ADMIN_EMAIL = "khadidja.khaoila.hassani@gmail.com";
 async function seed() {
   await connectDB();
 
-  const products = await Product.deleteMany({ id: { $gte: 1, $lte: 8 }, custom: { $ne: true } });
+  // The coloring pack (id 3, BS-003) was saved as custom, so the old filter left it in place.
+  // Id 4 is a real product and is not part of this cleanup.
+  const products = await Product.deleteMany({
+    $or: [
+      { id: { $in: [1, 2, 5, 6, 7, 8] }, custom: { $ne: true } },
+      { id: 3, code: "BS-003" },
+    ],
+  });
   console.log(`Removed ${products.deletedCount} demo products`);
 
-  const reviews = await Review.deleteMany({ productId: { $gte: 1, $lte: 8 } });
+  const reviews = await Review.deleteMany({ productId: { $in: [1, 2, 3, 5, 6, 7, 8] } });
   console.log(`Removed ${reviews.deletedCount} demo reviews`);
 
   const users = await User.deleteMany({ email: { $in: DEMO_EMAILS } });
