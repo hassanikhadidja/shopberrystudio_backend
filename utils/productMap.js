@@ -27,6 +27,7 @@ function toFrontendProduct(doc, { withFileLinks = false } = {}) {
     e: p.emoji || "🎨",
     c: p.gradient || "linear-gradient(160deg,#cfd9ee,#f3ece0)",
     b: Boolean(p.bestseller),
+    cover: p.cover || "",
     imgs: p.images || [],
     files,
     code: p.code || `BS-${String(p.id).padStart(3, "0")}`,
@@ -53,6 +54,7 @@ function fromFrontendBody(body = {}) {
   if (body.c != null || body.gradient != null) data.gradient = body.gradient ?? body.c;
   if (body.r != null || body.ratingLabel != null) data.ratingLabel = body.ratingLabel ?? body.r;
   if (body.imgs != null || body.images != null) data.images = body.images ?? body.imgs;
+  if (body.cover != null) data.cover = String(body.cover || "");
   if (body.files != null) {
     data.files = typeof body.files === "string" ? JSON.parse(body.files) : body.files;
   }

@@ -23,6 +23,8 @@ const productSchema = new mongoose.Schema(
     emoji: { type: String, default: "🎨" },
     gradient: { type: String, default: "linear-gradient(160deg,#cfd9ee,#f3ece0)" },
     ratingLabel: { type: String, default: "New" },
+    /** Shown on the product card only. Not included in the product-page gallery. */
+    cover: { type: String, default: "" },
     images: [{ type: String }],
     files: [productFileSchema],
     tags: [{ type: String, trim: true }],
