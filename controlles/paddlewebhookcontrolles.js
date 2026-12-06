@@ -56,7 +56,7 @@ async function recordPaidOrder(transaction) {
       price: product.price,
       quantity: Math.max(1, quantities[index] || 1),
       emoji: product.emoji || "",
-      image: (product.images && product.images[0]) || "",
+      image: product.cover || (product.images && product.images[0]) || "",
     });
   });
   if (!items.length) throw new Error(`No known products in transaction ${transactionId}`);

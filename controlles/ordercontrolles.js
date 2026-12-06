@@ -1,6 +1,7 @@
 const Order = require("../models/order");
 const Product = require("../models/product");
 const User = require("../models/user");
+const { sendMail } = require("../utils/notify");
 
 function purchaseShape(order) {
   return (order.items || []).map((item) => ({
@@ -8,6 +9,8 @@ function purchaseShape(order) {
     ts: new Date(order.createdAt).getTime(),
     title: item.title,
     price: item.price,
+    image: item.image || "",
+    emoji: item.emoji || "",
     orderId: order._id,
     status: order.status,
   }));
@@ -165,6 +168,75 @@ exports.DownloadFile = async (req, res) => {
     const file = product?.files?.find((item) => item.id === req.params.fileId);
     if (!file) return res.status(404).json({ msg: "File not found" });
     return res.status(200).json({ url: file.href, name: file.name });
+  } catch (error) {
+    return res.status(503).json({ msg: error.message });
+  }
+};
+
+/**
+ * Emails the signed-in customer their download links for a purchased product.
+ * Uses the shop SMTP account (same as owner notifications).
+ */
+exports.EmailDownload = async (req, res) => {
+  try {
+    const productId = Number(req.body.productId ?? req.params.productId);
+    const to = String(req.user?.email || "").trim().toLowerCase();
+    if (!to) return res.status(400).json({ msg: "Your account has no email address" });
+    if (!productId) return res.status(400).json({ msg: "productId is required" });
+
+    if (!isAdminUser(req.user)) {
+      const owned = await ownedProductIds(req.user);
+      if (!owned.has(productId)) {
+        return res.status(403).json({ msg: "Buy this product to email its files" });
+      }
+    }
+
+    const product = await Product.findOne({ id: productId });
+    if (!product) return res.status(404).json({ msg: "Product not found" });
+    const files = (product.files || []).filter((file) => file.href);
+    if (!files.length) {
+      return res.status(404).json({ msg: "No downloadable files on this product yet" });
+    }
+
+    const lines = files.map((file, index) => `${index + 1}. ${file.name}\n${file.href}`);
+    const text = [
+      `Hi ${req.user.name || "there"},`,
+      "",
+      `Here are your Berry Studio downloads for "${product.title}":`,
+      "",
+      ...lines,
+      "",
+      "If a link expires, open Downloads in your Berry Studio account and tap Download again.",
+      "",
+      "— Berry Studio",
+    ].join("\n");
+
+    const htmlLinks = files
+      .map(
+        (file) =>
+          `<li style="margin:0 0 10px"><a href="${String(file.href).replace(/"/g, "&quot;")}">${String(file.name)
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")}</a></li>`,
+      )
+      .join("");
+    const html = `
+      <p>Hi ${String(req.user.name || "there").replace(/</g, "&lt;")},</p>
+      <p>Here are your Berry Studio downloads for <strong>${String(product.title).replace(/</g, "&lt;")}</strong>:</p>
+      <ul>${htmlLinks}</ul>
+      <p style="color:#666;font-size:13px">If a link expires, open Downloads in your Berry Studio account and tap Download again.</p>
+      <p>— Berry Studio</p>
+    `;
+
+    const sent = await sendMail({
+      to,
+      subject: `Your download: ${product.title}`,
+      text,
+      html,
+    });
+    if (!sent) {
+      return res.status(503).json({ msg: "Email is not configured on the server yet" });
+    }
+    return res.status(200).json({ msg: `Sent to ${to}` });
   } catch (error) {
     return res.status(503).json({ msg: error.message });
   }
